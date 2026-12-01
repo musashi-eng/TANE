@@ -1,86 +1,97 @@
-import { Controller, Get, Post, Body, Param } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  ParseUUIDPipe,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ProblemDetailsDto, paramProblem } from '../common/problem';
 import { CreateTaskDto, TaskDto } from './dto';
+import { TasksService } from './tasks.service';
 
 /**
  * タスク管理用のコントローラー（サンプル実装）
+ *
+ * REST API の入口だけを担当し、業務ルールは TasksService（Capability）に置く。
+ * 各操作の意味・副作用・エラーは docs/capabilities/task/ を参照。
  */
 @ApiTags('Tasks')
 @Controller('tasks')
 export class TasksController {
+  constructor(private readonly tasksService: TasksService) {}
+
   @Get()
   @ApiOperation({
+    operationId: 'task.list',
     summary: 'タスク一覧取得',
-    description: '全てのタスクを取得します',
+    description:
+      '全てのタスクを作成日時の古い順に取得します。副作用はありません（Capability: task.list）',
   })
   @ApiResponse({
     status: 200,
     description: 'タスク一覧取得成功',
     type: [TaskDto],
   })
+  @ApiResponse({
+    status: 500,
+    description: 'サーバーエラー（INTERNAL_ERROR）',
+    type: ProblemDetailsDto,
+  })
   findAll(): TaskDto[] {
-    // サンプル実装
-    return [
-      {
-        id: '123e4567-e89b-12d3-a456-426614174000',
-        name: 'プロジェクト計画書の作成',
-        description: 'Q1のプロジェクト計画書を作成する',
-        priority: 'high',
-        estimatedHours: 8,
-        createdAt: new Date('2025-01-01T00:00:00Z'),
-        updatedAt: new Date('2025-01-01T00:00:00Z'),
-      },
-    ];
+    return this.tasksService.list();
   }
 
   @Get(':id')
   @ApiOperation({
+    operationId: 'task.get',
     summary: 'タスク詳細取得',
-    description: '指定されたIDのタスクを取得します',
+    description:
+      '指定されたIDのタスクを取得します。副作用はありません（Capability: task.get）',
   })
+  @ApiResponse({ status: 200, description: 'タスク取得成功', type: TaskDto })
   @ApiResponse({
-    status: 200,
-    description: 'タスク取得成功',
-    type: TaskDto,
+    status: 400,
+    description: 'ID が UUID 形式ではありません（VALIDATION_FAILED）',
+    type: ProblemDetailsDto,
   })
   @ApiResponse({
     status: 404,
-    description: 'タスクが見つかりません',
+    description: 'タスクが見つかりません（TASK_NOT_FOUND）',
+    type: ProblemDetailsDto,
   })
-  findOne(@Param('id') id: string): TaskDto {
-    // サンプル実装
-    return {
-      id,
-      name: 'プロジェクト計画書の作成',
-      description: 'Q1のプロジェクト計画書を作成する',
-      priority: 'high',
-      estimatedHours: 8,
-      createdAt: new Date('2025-01-01T00:00:00Z'),
-      updatedAt: new Date('2025-01-01T00:00:00Z'),
-    };
+  @ApiResponse({
+    status: 500,
+    description: 'サーバーエラー（INTERNAL_ERROR）',
+    type: ProblemDetailsDto,
+  })
+  findOne(
+    @Param('id', new ParseUUIDPipe({ exceptionFactory: paramProblem('id') }))
+    id: string,
+  ): TaskDto {
+    return this.tasksService.get(id);
   }
 
   @Post()
   @ApiOperation({
+    operationId: 'task.create',
     summary: 'タスク作成',
-    description: '新しいタスクを作成します',
+    description:
+      '新しいタスクを作成します。同じ内容を再送すると別のタスクがもう1件作られます（冪等ではありません）（Capability: task.create）',
   })
-  @ApiResponse({
-    status: 201,
-    description: 'タスク作成成功',
-    type: TaskDto,
-  })
+  @ApiResponse({ status: 201, description: 'タスク作成成功', type: TaskDto })
   @ApiResponse({
     status: 400,
-    description: 'バリデーションエラー',
+    description: 'バリデーションエラー（VALIDATION_FAILED）',
+    type: ProblemDetailsDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'サーバーエラー（INTERNAL_ERROR）',
+    type: ProblemDetailsDto,
   })
   create(@Body() createTaskDto: CreateTaskDto): TaskDto {
-    // サンプル実装
-    return {
-      id: '123e4567-e89b-12d3-a456-426614174000',
-      ...createTaskDto,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
+    return this.tasksService.create(createTaskDto);
   }
 }

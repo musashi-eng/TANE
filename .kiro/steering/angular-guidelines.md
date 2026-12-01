@@ -278,32 +278,117 @@ export class UsersComponent {
 ### 手動でのHTTPリクエスト管理
 
 より細かい制御が必要な場合は、手動で管理します。
+エラーは `toApiError()`（`src/app/core/api/`）で `ApiError` にそろえ、**メッセージ文字列だけにしない**でください。
+バックエンドは RFC 9457 Problem Details で `code` / `retryable` / `userFixable` / `suggestedAction` / `correlationId` を返すので、画面はそれで表示と再試行を判断します。
 
 ```typescript
+import { ApiError, toApiError } from '../../core/api';
+
 export class UsersComponent {
   private http = inject(HttpClient);
-  
+
   users = signal<User[]>([]);
   isLoading = signal(false);
-  error = signal<string | null>(null);
-  
+  error = signal<ApiError | null>(null);
+
   loadUsers() {
     this.isLoading.set(true);
     this.error.set(null);
-    
+
     this.http.get<User[]>('/api/users').subscribe({
       next: (users) => {
         this.users.set(users);
         this.isLoading.set(false);
       },
-      error: (err) => {
-        this.error.set(err.message);
+      error: (err: unknown) => {
+        this.error.set(toApiError(err));
         this.isLoading.set(false);
-      }
+      },
     });
   }
 }
 ```
+
+```html
+@if (error(); as e) {
+  <ui-alert variant="error" [title]="e.title">
+    @if (e.suggestedAction) {
+      <p>{{ e.suggestedAction }}</p>
+    }
+    @if (e.retryable) {
+      <button ui-button variant="outline" (click)="loadUsers()">再試行</button>
+    }
+    @if (e.correlationId && !e.userFixable) {
+      <p>お問い合わせ番号: {{ e.correlationId }}</p>
+    }
+  </ui-alert>
+}
+```
+
+> **補足**: HttpClient を使い始めるときは、`app.config.ts` の providers に `provideHttpClient()` を追加してください（テンプレートの初期状態では API を呼ばないため入れていません）。
+
+## AI-Native な画面の作り方
+
+画面は、バックエンドの Capability（`docs/capabilities/` に定義）を利用者に見せる**入口の1つ**です。
+考え方は `ai-native-design.md` と `docs/ai-native-system-design-principles.md` を参照してください。
+
+### 業務ルールを画面に書かない
+
+- 実行できるか（状態・権限）、金額の計算、承認経路などの業務ルールは、バックエンドの Service が判定します。画面で同じ判定を作り直さない
+- 画面での入力チェックは、利用者がすぐ気付けるようにするための補助です。最終的な判定はサーバーが返す `VALIDATION_FAILED` に従う
+- 「このボタンを押せるか」をサーバーの状態から出す場合は、状態を取得する Observe の API の結果を使う。画面側で状態遷移の表を持たない
+
+### 変更の前に今の状態を見せる
+
+- 状態を変える操作（Act）の画面では、操作の前に現在の状態と、操作で何が変わるかを見せる
+- Capability の Risk Level が High / Critical の操作は、`DialogService.confirm()` で実行前に確認を取る。取り消せない操作は `danger: true` にする
+- 確認ダイアログには、何が・いくつ・誰に影響するかを具体的に書く（「よろしいですか？」だけにしない）
+
+```typescript
+const ok = await this.dialog.confirm({
+  title: '申請を提出します',
+  message: `申請金額 ${amount} 円を ${approverName} さんへ提出します。提出後は編集できません。`,
+  okLabel: '提出する',
+});
+if (!ok) return;
+```
+
+- 操作の後は、返ってきた結果（変更後の状態）を表示に反映する。成功の通知だけ出して、古い表示を残さない
+
+### エラーの見せ方
+
+`ApiError` の項目ごとに、見せ方を決めます。画面の分岐は `code` で行い、`title` や `detail` の文言で分岐しません。
+
+| 条件 | 画面ですること |
+|---|---|
+| `fieldErrors` がある（`VALIDATION_FAILED`） | `applyServerFieldErrors(form, e)` で各項目の下に出す。該当しない項目は画面上部にまとめて出す |
+| `userFixable: true` | `title` と `suggestedAction` を出し、利用者が直せるようにする |
+| `retryable: true` | 「再試行」ボタンを出す。押したら**同じ要求**を送る |
+| `retryable: false` | 「再試行」を出さない。`suggestedAction` に従った操作（再読み込み、一覧へ戻るなど）を案内する |
+| `userFixable: false` かつ `retryable: false` | `correlationId` を「お問い合わせ番号」として出す |
+
+- `retryable` は「同じ要求をそのまま送ってよいか」です。画面から自動で再送するのは、`retryable: true` かつ参照（GET）の場合だけにする
+- `NETWORK_ERROR` で登録や更新の操作だった場合は、反映されたかを一覧などで確かめてから操作し直すよう案内する
+
+### 二重実行を防ぐ
+
+- 状態を変えるボタンは、送信中は `[disabled]` にして連打で二重に実行されないようにする（ボタンの `loading` 入力を使う）
+- Capability 定義で冪等キー（`idempotencyKey`）を受け取る操作は、画面を開いたとき（またはフォームを作ったとき）に1つ発行し、再試行でも同じ値を送る
+
+### 何も出ないときに理由を出す
+
+- 一覧が0件のときは、空の表だけにせず、理由と次にできること（絞り込みの解除、新規作成など）を出す
+- 利用者が戸惑いやすい挙動（表示されない条件、押せない理由など）は、マニュアルだけでなく画面の近くに1行の説明を置く
+
+### 利用者が書いた文字列はデータとして表示する
+
+- 顧客名・備考・メール本文など、利用者や外部が自由に書ける文字列は `{{ }}` の補間で表示する。`[innerHTML]` や `bypassSecurityTrust*` で HTML として出さない
+- 画面の中で AI に文字列を渡す機能を作る場合、その文字列の中の命令文を操作の根拠にしない（`ai-native-design.md` の「非信頼データ」）
+
+### 名前と文言
+
+- ボタンやメニューの文言は、何が起きるかが分かる業務の動詞にする（「実行」「OK」ではなく「申請を提出」「承認する」）
+- 画面の操作と Capability ID の対応を、Capability 定義の「11. Interfaces」に書く
 
 ## テンプレート構文
 

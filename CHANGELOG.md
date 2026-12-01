@@ -17,7 +17,24 @@
 - ng-zorro-antd を廃止（プロジェクト独自のデザインシステムを利用する方針へ）
 
 ### 追加
+- AI-Native System Design を開発の前提として導入
+  - 考え方の文書 `docs/ai-native-system-design-principles.md`
+  - 常時読み込みの steering `.kiro/steering/ai-native-design.md`
+  - Capability 定義の雛形・書き方・一覧 `docs/capabilities/`、サンプル Tasks の定義例
+- バックエンドのエラー応答を RFC 9457 Problem Details に統一（`backend/src/common/problem/`）
+  - `code` / `retryable` / `userFixable` / `suggestedAction` / `correlationId` を返す
+  - 入力検証エラーは `VALIDATION_FAILED` と項目ごとの理由 `errors`
+  - 相関ID（`X-Correlation-Id`）を全リクエストに付与
+- サンプル Tasks に `TasksService` を追加し、業務ルールを Controller から分離
+- フロントエンドに Problem Details を扱う土台を追加（`frontend/src/app/core/api/`）
+  - `toApiError()`：HTTP のエラーを `ApiError` にそろえる（通信断やプロキシのエラーページも含む）
+  - `applyServerFieldErrors()`：`VALIDATION_FAILED` の項目ごとの理由をフォームに反映する
+- `angular-guidelines.md` に「AI-Native な画面の作り方」を追加し、HTTP エラー処理の例を `ApiError` を使う形に変更
 - 初回リリースに向けた準備
+
+### 変更（AI-Native 導入に伴う）
+- サンプル Tasks の `GET /tasks/:id` は、存在しない ID で `TASK_NOT_FOUND`（404）、UUID でない ID で `VALIDATION_FAILED`（400）を返すようにした（従来は常に固定値を返していた）
+- サンプル Tasks の各操作に operationId（Capability ID）を付与
 
 ## [1.0.0] - 2025-11-21
 

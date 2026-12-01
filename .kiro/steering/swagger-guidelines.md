@@ -265,13 +265,33 @@ Swagger統合では、以下の正確性プロパティを保証する必要が�
 
 ### 3. エラーレスポンスの定義
 
-全てのエンドポイントで、以下のエラーレスポンスを定義：
+エラー応答は RFC 9457 Problem Details に統一しています（`backend/src/common/problem/`、詳細は `ai-native-design.md`）。
+エンドポイントが返しうるエラーを、**エラーコードを添えて** `ProblemDetailsDto` で定義します：
 
 ```typescript
-@ApiResponse({ status: 400, description: 'バリデーションエラー' })
-@ApiResponse({ status: 404, description: 'リソースが見つかりません' })
-@ApiResponse({ status: 500, description: 'サーバーエラー' })
+import { ProblemDetailsDto } from '../common/problem';
+
+@ApiResponse({ status: 400, description: 'バリデーションエラー（VALIDATION_FAILED）', type: ProblemDetailsDto })
+@ApiResponse({ status: 404, description: 'タスクが見つかりません（TASK_NOT_FOUND）', type: ProblemDetailsDto })
+@ApiResponse({ status: 500, description: 'サーバーエラー（INTERNAL_ERROR）', type: ProblemDetailsDto })
 ```
+
+- `description` の括弧内のコードは、Capability 定義の「9. Errors」の表と一致させる
+- 業務エラーは `ProblemException` で投げる（`HttpException` を直接投げない）
+
+### 3-2. operationId は Capability ID にする
+
+`@ApiOperation()` の `operationId` に Capability ID（`docs/capabilities/` の定義）を指定し、API と Capability 定義を 1 対 1 で結び付けます。
+
+```typescript
+@ApiOperation({
+  operationId: 'task.get',
+  summary: 'タスク詳細取得',
+  description: '指定されたIDのタスクを取得します。副作用はありません（Capability: task.get）',
+})
+```
+
+`description` には、副作用や冪等性など、呼び出す側が判断に使う情報を短く書きます。
 
 ### 4. 型の再利用
 
