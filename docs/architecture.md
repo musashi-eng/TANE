@@ -87,6 +87,7 @@ export class ExampleComponent {
 ```
 frontend/src/app/
 ├── core/              # コアモジュール（シングルトン）
+│   ├── api/           # API のエラー（Problem Details）を ApiError にそろえる
 │   ├── services/      # グローバルサービス
 │   ├── guards/        # ルートガード
 │   └── interceptors/  # HTTPインターセプター
@@ -133,6 +134,39 @@ frontend/src/app/
 └─────────────────────────────────────┘
 ```
 
+Service Layer は、`docs/capabilities/` に定義した **Capability** を実現する層です。
+依存方向は **Interface（Controller・画面・AI Tool・バッチ）→ Capability（Service）→ Domain** とし、
+業務ルールと権限判定を Controller に書きません。入口が増えても同じ Service を呼びます。
+考え方は [AI-Native System Design Principles](ai-native-system-design-principles.md) を参照してください。
+
+#### エラー応答（RFC 9457 Problem Details）
+
+すべてのエラーは `application/problem+json` で返します（`backend/src/common/problem/`）。
+
+```json
+{
+  "type": "urn:problem-type:task-not-found",
+  "title": "タスクが見つかりません",
+  "status": 404,
+  "detail": "ID が 00000000-0000-4000-8000-000000000000 のタスクは存在しません",
+  "instance": "/tasks/00000000-0000-4000-8000-000000000000",
+  "code": "TASK_NOT_FOUND",
+  "retryable": false,
+  "userFixable": true,
+  "suggestedAction": "タスク一覧（task.list）を取得して、正しい ID を確認してください",
+  "correlationId": "6f1c2a9e-3b8d-4c1f-9a7e-2d5b8c0e4f13"
+}
+```
+
+| 部品 | 役割 |
+|---|---|
+| `ProblemException` | 業務エラーを安定したコード付きで投げる |
+| `ProblemDetailsFilter` | すべての例外を Problem Details に変換する。想定外の例外は `INTERNAL_ERROR` にし、内部のメッセージは返さずログにだけ残す |
+| `createValidationPipe()` | 入力検証エラーを `VALIDATION_FAILED`（項目ごとの理由 `errors` 付き）にする |
+| `correlationIdMiddleware` | すべてのリクエストに相関IDを付け、`X-Correlation-Id` ヘッダーとエラー応答の `correlationId` に入れる |
+
+`main.ts` では `setupProblemDetails(app)` でまとめて組み込みます。テストでも同じ関数を呼ぶと、本番と同じエラー応答を確認できます。
+
 #### 依存性注入（DI）
 
 NestJSの強力なDIコンテナを活用：
@@ -155,6 +189,8 @@ export class TasksService {
 
 ```
 backend/src/
+├── common/
+│   └── problem/       # エラー応答（Problem Details・相関ID・入力検証）
 ├── config/            # 設定ファイル
 │   └── database.config.ts
 ├── database/          # データベース関連
@@ -166,7 +202,8 @@ backend/src/
 │   └── swagger.spec.ts
 ├── tasks/             # タスク機能（サンプル）
 │   ├── dto/           # データ転送オブジェクト
-│   ├── tasks.controller.ts
+│   ├── tasks.controller.ts  # REST API の入口
+│   ├── tasks.service.ts     # Capability（task.list / task.get / task.create）
 │   └── tasks.module.ts
 ├── app.module.ts      # ルートモジュール
 └── main.ts            # エントリーポイント

@@ -1,0 +1,22 @@
+# AI-Native System Design の導入：タスク
+
+- [x] 1. 原則文書 `docs/ai-native-system-design-principles.md` をリポジトリに含める
+- [x] 2. steering `.kiro/steering/ai-native-design.md` を作る（`inclusion: always`）
+- [x] 3. Capability 定義の雛形 `docs/capabilities/_template.md` と書き方 `docs/capabilities/README.md` を作る
+- [x] 4. サンプル Tasks の Capability 定義（`task.list` / `task.get` / `task.create`）を書く
+- [x] 5. `backend/src/common/problem/` を実装する
+  - [x] 5.1 `ProblemDetailsDto` / `ValidationErrorItemDto`
+  - [x] 5.2 `ProblemException`
+  - [x] 5.3 `ProblemDetailsFilter`
+  - [x] 5.4 相関IDミドルウェア
+  - [x] 5.5 入力検証の例外（`createValidationPipe` / `paramProblem`）
+  - [x] 5.6 `setupProblemDetails` で main.ts に組み込む
+- [x] 6. サンプル Tasks に `TasksService` を追加し、Controller から業務ルールを移す。operationId と `ProblemDetailsDto` のエラー応答を付ける
+- [x] 7. テスト
+  - [x] 7.1 Problem Details の性質テスト（fast-check、100 回）と個別ケース
+  - [x] 7.2 Tasks の Capability 定義どおりの動作
+- [x] 8. `swagger-guidelines.md`・README・`docs/architecture.md`・CHANGELOG を更新する
+- [x] 9. フロントエンド
+  - [x] 9.1 `frontend/src/app/core/api/`（`toApiError` / `applyServerFieldErrors`）とテスト
+  - [x] 9.2 `angular-guidelines.md` の HTTP エラー処理の例を書き換え、「AI-Native な画面の作り方」を追加
+  - [x] 9.3 `angular-gemini-guidelines.md` のサービスの節に追記

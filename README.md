@@ -40,7 +40,24 @@
 - ✅ 環境別設定（開発・テスト・本番）
 - ✅ GitHub Actionsによる自動CI/CD
 - ✅ ヘルスチェック機能
+- ✅ AI-Native System Design を前提にした開発の仕組み（Capability 定義・Problem Details エラー応答）
 - ✅ 日本語ドキュメント
+
+## 🧭 開発の前提：AI-Native System Design
+
+このテンプレートから作るシステムは、**AI・新人・運用担当者が推測に頼らず安全に使えること**を前提に設計します。
+考え方は [AI-Native System Design Principles](docs/ai-native-system-design-principles.md) にまとめています。
+
+機能を作るときの流れは次のとおりです。
+
+1. 画面や API を作る前に、**Capability**（何ができるか・入力・状態・結果・副作用・制約・エラー）を `docs/capabilities/<領域>/<capability-id>.md` に定義する（雛形と書き方は [docs/capabilities/](docs/capabilities/README.md)）
+2. 型・必須・enum などは OpenAPI（DTO と Swagger デコレーター）を正本にし、Capability 定義には業務上の意味を書く
+3. 業務ルールは Service に置き、Controller・画面・AI Tool は同じ Service を呼ぶ
+4. 業務エラーは `ProblemException` で安定したエラーコードを付けて投げる。API は RFC 9457 Problem Details（`code` / `retryable` / `userFixable` / `suggestedAction` / `correlationId` 付き）で返す
+5. 最後に「新人テスト」と「AI テスト」：定義だけで、確認の要否と再試行の可否を判断できるか確かめる
+
+Kiro を使う場合は `.kiro/steering/ai-native-design.md` が常に読み込まれるので、この流れに沿って設計・実装されます。
+サンプルの `backend/src/tasks/` と `docs/capabilities/task/` が、実装と定義を対応させた例です。
 
 ## 🎯 このテンプレートの使い方
 
@@ -185,10 +202,13 @@ docker compose exec frontend npx tsc --noEmit
 ├── .github/              # GitHub Actions ワークフロー
 ├── backend/              # NestJS バックエンド
 │   └── src/
+│       ├── common/
+│       │   └── problem/  # エラー応答（RFC 9457 Problem Details・相関ID）
 │       ├── config/       # 設定ファイル
 │       ├── database/     # データベース関連
 │       ├── health/       # ヘルスチェック
-│       └── swagger/      # Swagger設定
+│       ├── swagger/      # Swagger設定
+│       └── tasks/        # サンプル機能（Capability 定義例と対応）
 ├── frontend/             # Angular フロントエンド
 │   └── src/
 │       └── app/
@@ -203,6 +223,8 @@ docker compose exec frontend npx tsc --noEmit
 │   ├── setup.sh          # 初期化スクリプト
 │   └── deploy.sh         # デプロイスクリプト
 └── docs/                 # ドキュメント
+    ├── ai-native-system-design-principles.md  # 設計の考え方
+    └── capabilities/     # Capability 定義（雛形・一覧・定義例）
 ```
 
 ## 🚢 デプロイ
@@ -228,6 +250,8 @@ docker compose exec frontend npx tsc --noEmit
 
 ## 📚 ドキュメント
 
+- [AI-Native System Design Principles](docs/ai-native-system-design-principles.md)
+- [Capability 定義の書き方と一覧](docs/capabilities/README.md)
 - [環境構築ガイド](docs/getting-started.md)
 - [アーキテクチャ](docs/architecture.md)
 - [デプロイガイド](docs/deployment.md)
