@@ -16,6 +16,7 @@ import {
   MonthRangePickerComponent,
   FileDropComponent,
   type DateRange,
+  InlineEditComponent,
   FormFieldComponent,
   ReadonlyFieldComponent,
 } from '@musashi-eng/design-system';
@@ -36,6 +37,7 @@ import {
     DateRangePickerComponent,
     MonthRangePickerComponent,
     FileDropComponent,
+    InlineEditComponent,
     FormFieldComponent,
     ReadonlyFieldComponent,
   ],
@@ -91,4 +93,57 @@ export class FormPage {
   onFilesRejected(files: File[]): void {
     this.rejectedFiles.set(files.map((f) => f.name));
   }
+
+  /** その場編集デモ: 商品の一覧（保存は親＝このページが行う） */
+  readonly products = signal<DemoProduct[]>([
+    { code: 'P001', name: '酢酸 30%' },
+    { code: 'P002', name: '精製水 20L' },
+    { code: 'P003', name: '中性洗剤 4kg' },
+  ]);
+
+  /** 保存中の商品コード（null なら保存中なし） */
+  readonly savingCode = signal<string | null>(null);
+
+  /** 商品コードごとの保存エラー */
+  readonly saveErrors = signal<Record<string, string>>({});
+
+  /** その場編集デモ（シンプル版）: すぐ保存して閉じる値 */
+  readonly simpleNote = signal('今日の作業メモ');
+
+  /** 商品コードの保存エラーを返す */
+  saveError(code: string): string {
+    return this.saveErrors()[code] ?? '';
+  }
+
+  /**
+   * 表示名を保存する（デモ）
+   *
+   * 0.8 秒待ってから保存する。名前に「エラー」を含めると保存に失敗させ、
+   * 吹き出しの中にエラーが出て入力が残る様子を確かめられる。
+   */
+  rename(product: DemoProduct, name: string): void {
+    this.savingCode.set(product.code);
+    this.saveErrors.update((errors) => ({ ...errors, [product.code]: '' }));
+
+    setTimeout(() => {
+      if (name.includes('エラー')) {
+        this.saveErrors.update((errors) => ({
+          ...errors,
+          [product.code]: '保存できませんでした（デモ：名前に「エラー」が含まれています）',
+        }));
+      } else {
+        this.products.update((list) =>
+          list.map((p) => (p.code === product.code ? { ...p, name } : p)),
+        );
+      }
+      // saving を false に戻すと、エラーが無ければ吹き出しが自動で閉じる
+      this.savingCode.set(null);
+    }, 800);
+  }
+}
+
+/** その場編集デモの商品 */
+interface DemoProduct {
+  code: string;
+  name: string;
 }

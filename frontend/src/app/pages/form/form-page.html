@@ -92,3 +92,54 @@
     <p>拒否: {{ rejectedFiles().join(', ') || '（なし）' }}</p>
   </div>
 </ui-panel>
+
+<!-- その場編集 -->
+<ui-panel title="その場編集（InlineEdit）" description="文字の後ろの編集アイコンから吹き出しを開いて値を直します。部品は value を書き換えず、変わった値だけを (saved) で知らせます。保存は親が行います">
+  <div class="ds-stack">
+    <p class="ds-token-label">一覧の中で使う（保存中の表示・保存エラーあり）</p>
+    <p>名前に「エラー」を含めて確定すると、保存に失敗した場合の表示を確かめられます。</p>
+    <table class="ds-inline-edit-table">
+      <thead>
+        <tr>
+          <th scope="col">商品コード</th>
+          <th scope="col">商品名</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (product of products(); track product.code) {
+          <tr>
+            <td>{{ product.code }}</td>
+            <td>
+              <ui-inline-edit
+                [value]="product.name"
+                editLabel="商品名を変更"
+                tooltip="表示する商品名を変更します"
+                title="商品名を変更"
+                placeholder="商品名を入力してください"
+                [required]="true"
+                [maxLength]="50"
+                [trim]="true"
+                [saving]="savingCode() === product.code"
+                [errorMessage]="saveError(product.code)"
+                (saved)="rename(product, $event)" />
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <p class="ds-token-label">シンプルに使う（[closeOnSave] で知らせた直後に閉じる）</p>
+    <div>
+      <ui-inline-edit
+        [value]="simpleNote()"
+        editLabel="メモを変更"
+        [closeOnSave]="true"
+        (saved)="simpleNote.set($event)" />
+    </div>
+
+    <p class="ds-token-label">無効状態</p>
+    <div>
+      <ui-inline-edit value="編集できない値" editLabel="変更" [disabled]="true" />
+    </div>
+  </div>
+</ui-panel>
