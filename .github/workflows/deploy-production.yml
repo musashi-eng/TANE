@@ -12,12 +12,12 @@ jobs:
 
     steps:
       - name: コードをチェックアウト
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0 # タグ作成のため全履歴を取得
 
       - name: AWS認証情報を設定
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -102,28 +102,36 @@ jobs:
             echo "✅ タグ $TAG_NAME を作成しました"
           fi
 
+      # actions/create-release はアーカイブ済み（node12・set-output 使用）のため、
+      # ランナーに入っている gh CLI でリリースを作る
       - name: GitHubリリースを作成
-        uses: actions/create-release@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: v${{ github.run_number }}
-          release_name: Release v${{ github.run_number }}
-          body: |
-            ## 🚀 本番環境デプロイ
-            
-            本番環境への自動デプロイが完了しました。
-            
-            ### デプロイ情報
-            - **環境**: 本番環境
-            - **デプロイ日時**: ${{ github.event.head_commit.timestamp }}
-            - **コミット**: ${{ github.sha }}
-            - **コミットメッセージ**: ${{ github.event.head_commit.message }}
-            
-            ### 変更内容
-            ${{ github.event.head_commit.message }}
-          draft: false
-          prerelease: false
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: v${{ github.run_number }}
+          # コミットメッセージは利用者が自由に書ける文字列なので、シェルに直接埋め込まず環境変数で渡す
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_TIMESTAMP: ${{ github.event.head_commit.timestamp }}
+        run: |
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "## 🚀 本番環境デプロイ"
+            echo ""
+            echo "本番環境への自動デプロイが完了しました。"
+            echo ""
+            echo "### デプロイ情報"
+            echo "- **環境**: 本番環境"
+            echo "- **デプロイ日時**: ${COMMIT_TIMESTAMP}"
+            echo "- **コミット**: ${GITHUB_SHA}"
+            echo ""
+            echo "### 変更内容"
+            printf '%s\n' "$COMMIT_MESSAGE"
+          } > "$NOTES_FILE"
+
+          gh release create "$TAG_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Release $TAG_NAME" \
+            --notes-file "$NOTES_FILE"
         continue-on-error: true # リリースが既に存在する場合はスキップ
 
       - name: デプロイ失敗時の通知

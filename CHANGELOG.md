@@ -12,6 +12,11 @@
 - NestJS 11 → 12 へアップグレード
 - バックエンドのテスト基盤を Jest から Vitest へ移行（フロントエンドと統一）
 - TypeScript: フロント 5.9 / バック 6、@types/node を 24 系へ更新
+- GitHub Actions のアクションを Node.js 24 で動く版へ更新（`actions/checkout@v7`、`actions/setup-node@v7`、`aws-actions/configure-aws-credentials@v6`）
+- 本番デプロイのリリース作成を、アーカイブ済みの `actions/create-release@v1` から `gh release create` へ置き換え（`set-output` の非推奨警告を解消）
+
+### 修正
+- 実行時に使う NestJS パッケージ（`@nestjs/common` など6つ）が `devDependencies` に入っていて、本番イメージで backend が起動しなかったのを `dependencies` へ戻した
 
 ### 削除
 - ng-zorro-antd を廃止（プロジェクト独自のデザインシステムを利用する方針へ）
