@@ -48,6 +48,16 @@
 <!-- 複数選択 -->
 <ui-panel title="複数選択（MultiSelect）" description="入力で絞り込み（ひらがな・カタカナ・全角半角を区別しない）、チップ表示、仮想スクロールで数千件でも軽量です">
   <div class="ds-stack">
+    <p class="ds-token-label">既定（選んだ項目をすべて表示。多いときは折り返して高さが伸びる）</p>
+    <ui-multi-select
+      label="得意先（すべて表示）"
+      placeholder="得意先を選択"
+      [options]="multiOptions"
+      [searchKeys]="multiSearchKeys"
+      [(ngModel)]="multiAllValues" />
+    <p>選択値: {{ multiAllValues().join(', ') || '（未選択）' }}</p>
+
+    <p class="ds-token-label">[maxChips]="2"（3件目以降は「ほか N 件」にまとめる）</p>
     <ui-multi-select
       label="得意先"
       placeholder="得意先を選択"

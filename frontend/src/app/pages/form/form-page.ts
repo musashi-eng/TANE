@@ -59,7 +59,9 @@ export class FormPage {
   ];
 
   /** 複数選択の選択値 */
-  readonly multiValues = signal<string[]>(['A001', 'A003']);
+  readonly multiValues = signal<string[]>(['A001', 'A003', 'A004', 'A005']);
+  /** 複数選択（既定＝すべて表示）の選択値。折り返しが見えるよう多めに選んでおく */
+  readonly multiAllValues = signal<string[]>(['A001', 'A002', 'A003', 'A004', 'A005', 'A006']);
   /** 複数選択の選択肢（検索キーに code / kana を使う） */
   readonly multiOptions: MultiSelectOption[] = [
     { value: 'A001', label: '東京商事', code: 'A001', kana: 'トウキョウショウジ' },
