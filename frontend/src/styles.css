@@ -158,6 +158,22 @@ a.no-underline {
   gap: 1rem;
 }
 
+/* その場編集デモの一覧（ショーケース用の簡易な表） */
+.ds-inline-edit-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text-main);
+}
+.ds-inline-edit-table th,
+.ds-inline-edit-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+.ds-inline-edit-table th {
+  font-weight: 600;
+}
+
 /* 未読ドットのアンカー（絶対配置の基準に relative が必要） */
 .ds-dot-anchor {
   position: relative;
